@@ -1,0 +1,33 @@
+package com.finvault;
+
+import org.springframework.boot.*;
+import org.springframework.boot.autoconfigure.*;
+import org.springframework.context.annotation.Bean;
+import org.springframework.scheduling.annotation.*;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+
+@SpringBootApplication(
+  exclude = org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration.class
+)
+@EnableScheduling
+public class Bank {
+
+  public static void main(String[] args) {
+    SpringApplication.run(Bank.class, args);
+  }
+
+  @Bean
+  BCryptPasswordEncoder encoder() {
+    return new BCryptPasswordEncoder();
+  }
+
+  @Bean
+  SecurityFilterChain security(HttpSecurity h) throws Exception {
+    return h
+      .csrf(c -> c.disable())
+      .authorizeHttpRequests(a -> a.anyRequest().permitAll())
+      .build();
+  }
+}

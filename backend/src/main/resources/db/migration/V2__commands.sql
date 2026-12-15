@@ -1,0 +1,1 @@
+create table command_key(actor text,token text,payload text,primary key(actor,token));

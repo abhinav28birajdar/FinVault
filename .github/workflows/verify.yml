@@ -1,0 +1,32 @@
+name: Verify
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      DB_PASSWORD: ${{ github.run_id }}-temporary
+      ADMIN_EMAIL: admin@finvault.test
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: finvault
+          POSTGRES_PASSWORD: ${{ github.run_id }}-temporary
+        ports: ['55432:5432']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - run: mvn -B -f backend/pom.xml package
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cd frontend && npm ci && npm run build
+      - run: |
+          pip install requests
+          java -jar backend/target/bank-1.0.jar &
+          curl --retry 40 --retry-connrefused --retry-delay 2 -fsS http://localhost:8080/v3/api-docs -o /dev/null
+          python tests/smoke.py

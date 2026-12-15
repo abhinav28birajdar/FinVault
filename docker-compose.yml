@@ -1,0 +1,45 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: finvault
+      POSTGRES_DB: finvault
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes: [data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U finvault"]
+      interval: 5s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+  mail:
+    image: axllent/mailpit:v1.27
+    ports: ["127.0.0.1:8025:8025"]
+  bank:
+    build: backend
+    ports: ["127.0.0.1:8080:8080"]
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/finvault
+      DB_PASSWORD: ${DB_PASSWORD}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@finvault.test}
+      MAIL_HOST: mail
+      REDIS_HOST: redis
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_started}
+      mail: {condition: service_started}
+  web:
+    build: frontend
+    ports: ["127.0.0.1:3000:80"]
+    depends_on: [bank]
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    volumes: ["./prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["127.0.0.1:9090:9090"]
+  grafana:
+    image: grafana/grafana:12.1.1
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?Set GRAFANA_PASSWORD}
+    ports: ["127.0.0.1:3001:3000"]
+volumes:
+  data: {}

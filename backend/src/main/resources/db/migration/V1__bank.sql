@@ -1,0 +1,12 @@
+create table member(email text primary key, hash text not null, name text not null, role text default 'CUSTOMER', verified boolean default false, code text, expires timestamptz, phone text,address text,kyc text default 'NOT_SUBMITTED', identity_note text, failures int default 0, locked_until timestamptz, revision int default 0);
+create table account(id text primary key, owner text references member, kind text, nickname text, balance numeric(19,2) default 0, held numeric(19,2) default 0, status text default 'ACTIVE', check(owner is null or balance>=held and held>=0));
+insert into account(id,kind) values('SYSTEM','Clearing');
+create table movement(id uuid primary key, actor text, request text, src text references account,dst text references account,amount numeric(19,2) check(amount>0),kind text,memo text,status text,risk text,created timestamptz default now(),completed timestamptz,unique(actor,request),check(src<>dst));
+create index outgoing on movement(src,created);
+create index incoming on movement(dst,created);
+create table posting(ref uuid references movement,account text references account, delta numeric(19,2) not null,primary key(ref,account));
+create view reconciliation as select a.id,a.balance,coalesce(sum(p.delta),0) ledger from account a left join posting p on a.id=p.account group by a.id;
+create table notice(id bigserial primary key,owner text,body text,seen boolean default false,created timestamptz default now());
+create table audit(id bigserial primary key,actor text,event text,created timestamptz default now());
+create table item(id bigserial primary key,owner text references member,kind text,label text,account text references account,target text,amount numeric(19,2),months int,due date,state text,note text,created timestamptz default now());
+create index items on item(owner,kind);
