@@ -2,22 +2,7 @@
 import requests, socketserver, threading, uuid, re
 from decimal import Decimal
 
-class Mail(socketserver.StreamRequestHandler):
-    def handle(self):
-        self.wfile.write(b"220 localhost\r\n")
-        for line in self.rfile:
-            reply = b"250 OK"
-            if line.startswith(b"DATA"):
-                self.wfile.write(b"354 Send\r\n")
-                msg = b"".join(iter(self.rfile.readline,b".\r\n"))
-                self.server.code = re.findall(rb"[a-f0-9-]{36}",msg)[-1].decode()
-            if line.startswith(b"QUIT"):
-                self.wfile.write(b"221 Bye\r\n")
-                return
-            self.wfile.write(reply+b"\r\n")
-
-mail=socketserver.TCPServer(("127.0.0.1",1025),Mail)
-threading.Thread(target=mail.serve_forever,daemon=True).start()
+from mailbox_stub import mail
 url="http://localhost:8080/api/"
 def send(s,path,**data):
     r=s.post(url+path,json=dict(data,key=str(uuid.uuid4())),timeout=15)
@@ -43,7 +28,9 @@ for nickname in ["Main","Second"]:
     send(s,"Open",label=nickname,target="Savings")
 a,b=[x["id"] for x in home(s)["accounts"]]
 send(s,"Deposit",account=a,amount=70000)
-send(s,"Withdraw",account=a,amount=500)
+withdrawal=send(s,"Withdraw",account=a,amount=500)
+send(admin,"Reverse",id=withdrawal["id"])
+assert admin.post(url+"Reverse",json={"id":withdrawal["id"]}).status_code==400
 send(s,"Beneficiary",target=b,label="Other")
 send(s,"Transfer",account=a,target=b,amount=500)
 held=send(s,"Transfer",account=a,target=b,amount=50000)
@@ -69,3 +56,4 @@ assert home(s)["alerts"]
 send(s,"auth/logout")
 assert s.get(url+"home").status_code==401
 print("API smoke passed")
+

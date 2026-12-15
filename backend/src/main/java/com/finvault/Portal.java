@@ -228,6 +228,38 @@ class Portal {
           false
         );
       }
+      case "Reverse" -> {
+        check(admin(role), "Access denied");
+        var original = db.queryForMap(
+          "select * from movement where id=? for update",
+          UUID.fromString(c.id)
+        );
+        check(
+          "COMPLETED".equals(original.get("status")) &&
+            Set.of(
+              "Deposit",
+              "Withdraw",
+              "Transfer",
+              "Bill",
+              "External"
+            ).contains(original.get("kind")),
+          "Cannot reverse"
+        );
+        ledger.move(
+          user,
+          "reverse:" + c.id,
+          (String) original.get("dst"),
+          (String) original.get("src"),
+          (BigDecimal) original.get("amount"),
+          "Reversal",
+          c.id,
+          true
+        );
+        db.update(
+          "update movement set status='REVERSED' where id=?",
+          UUID.fromString(c.id)
+        );
+      }
       case "Approve", "Reject" -> {
         check(admin(role) || role.equals("FRAUD_ANALYST"), "Access denied");
         ledger.settle(UUID.fromString(c.id), action.equals("Approve"), c.note);
@@ -319,6 +351,10 @@ class Portal {
       );
       if (!Set.of("Support", "Beneficiary").contains(action)) Ledger.money(
         c.amount
+      );
+      if (action.equals("Scheduled") && c.months != null) check(
+        c.months >= 1 && c.months <= 120,
+        "Choose 1–120 transfers"
       );
       if (action.equals("Scheduled")) check(
         c.due != null && !c.due.isBefore(LocalDate.now()),

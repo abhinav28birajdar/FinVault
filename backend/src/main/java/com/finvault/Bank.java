@@ -27,7 +27,23 @@ public class Bank {
   SecurityFilterChain security(HttpSecurity h) throws Exception {
     return h
       .csrf(c -> c.disable())
-      .authorizeHttpRequests(a -> a.anyRequest().permitAll())
+      .exceptionHandling(e ->
+        e.authenticationEntryPoint((req, res, err) -> res.sendError(401))
+      )
+      .authorizeHttpRequests(a ->
+        a
+          .requestMatchers("/api/auth/**")
+          .permitAll()
+          .requestMatchers("/api/**")
+          .access((auth, ctx) -> {
+            var session = ctx.getRequest().getSession(false);
+            return new org.springframework.security.authorization.AuthorizationDecision(
+              session != null && session.getAttribute("email") != null
+            );
+          })
+          .anyRequest()
+          .permitAll()
+      )
       .build();
   }
 }

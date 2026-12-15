@@ -78,6 +78,7 @@ function App() {
         "Withdraw",
         "Close",
         "Remove",
+        "Reverse",
         "Payoff",
         "Repay",
         "Accept",
@@ -201,7 +202,9 @@ function App() {
     history: Row[] = d.history;
   const owns = (id: string) => accounts.some((a) => a.id === id);
   const total = accounts.reduce((n, a) => n + a.balance - a.held, 0);
-  const completed = history.filter((h) => h.status === "COMPLETED");
+  const completed = history.filter((h) =>
+    ["COMPLETED", "REVERSED"].includes(h.status),
+  );
   const sum = (rows: Row[]) => rows.reduce((n, r) => n + Number(r.amount), 0);
   const incoming = sum(completed.filter((h) => !owns(h.src))),
     outgoing = sum(completed.filter((h) => !owns(h.dst)));
@@ -491,6 +494,7 @@ function App() {
               {form("Beneficiary", "target|Recipient account", "label|Name")}
               {form(
                 "Scheduled",
+                "months|Number of monthly transfers",
                 "account",
                 "target|Recipient account",
                 "amount",
@@ -659,6 +663,16 @@ function App() {
                     "Journal",
                     d.journal,
                     "created kind amount src dst status",
+                    (r) =>
+                      r.status === "COMPLETED" &&
+                      [
+                        "Transfer",
+                        "Bill",
+                        "External",
+                        "Deposit",
+                        "Withdraw",
+                      ].includes(r.kind) &&
+                      button("Reverse", r),
                   )}
                   {table("Audit", d.audit, "created actor event")}
                 </>

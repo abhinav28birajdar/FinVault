@@ -24,6 +24,7 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@finvault.test}
       MAIL_HOST: mail
       REDIS_HOST: redis
+      BANK_THROTTLE: true
     depends_on:
       db: {condition: service_healthy}
       redis: {condition: service_started}

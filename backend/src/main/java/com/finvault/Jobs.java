@@ -59,7 +59,7 @@ class Jobs {
     var amount = (BigDecimal) r.get("amount");
     if (r.get("kind").equals("Scheduled")) ledger.move(
       user,
-      "scheduled:" + id,
+      "scheduled:" + id + ":" + r.get("due"),
       a,
       (String) r.get("target"),
       amount,
@@ -93,6 +93,14 @@ class Jobs {
         true
       );
     }
-    db.update("update item set state='Processed' where id=?", id);
+    if (
+      r.get("kind").equals("Scheduled") &&
+      r.get("months") instanceof Integer n &&
+      n > 1
+    ) db.update(
+      "update item set months=months-1,due=due+interval '1 month' where id=?",
+      id
+    );
+    else db.update("update item set state='Processed' where id=?", id);
   }
 }
